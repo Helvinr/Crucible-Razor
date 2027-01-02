@@ -232,8 +232,25 @@ namespace Assistant
             get { return ((byte) (m_Back + 1)) == m_Front; }
         }
 
+        internal static bool CanLift(Item item)
+        {
+            if (item == null || World.Player == null)
+                return false;
+
+            // A ground object or container has no mobile root. Only our own human inventory is eligible.
+            object root = item.RootContainer;
+            return root == null || root == World.Player || root is Mobile mobile && !mobile.IsHuman;
+        }
+
         public static int Drag(Item i, int amount, bool fromClient, bool doLast)
         {
+            if (!CanLift(i))
+            {
+                if (fromClient)
+                    Client.Instance.SendToClient(new LiftRej());
+                return 0;
+            }
+
             LiftReq lr = new LiftReq(i.Serial, amount, fromClient, doLast);
             LiftReq prev = null;
 
@@ -522,7 +539,14 @@ namespace Assistant
                 Log("Lifting {0}", lr);
 
                 Item item = World.FindItem(lr.Serial);
-                if (item != null && item.Container == null)
+                if (!CanLift(item))
+                {
+                    if (lr.FromClient)
+                        Client.Instance.SendToClient(new LiftRej());
+                    return ProcStatus.Nothing;
+                }
+
+                if (item.Container == null)
                 {
                     // if the item is on the ground and out of range then dont grab it
                     if (Utility.Distance(item.GetWorldPosition(), World.Player.Position) > 3)

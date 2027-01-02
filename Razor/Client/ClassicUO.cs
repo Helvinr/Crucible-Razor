@@ -521,11 +521,27 @@ namespace Assistant
             return false;
         }
 
+        private static bool AllowAssistantPacket(byte[] data, int length)
+        {
+            if (length < 5)
+                return true;
+
+            if (data[0] == 0xBF && data[3] == 0 && data[4] == 0xFE)
+                return false;
+
+            if (data[0] != 0x07)
+                return true;
+
+            uint serial = (uint)(data[1] << 24 | data[2] << 16 | data[3] << 8 | data[4]);
+            return DragDropManager.CanLift(World.FindItem(serial));
+        }
+
         public override void SendToServer(Packet p)
         {
             byte[] data = p.Compile();
             int length = (int) p.Length;
-            _sendToServer(ref data, ref length);
+            if (AllowAssistantPacket(data, length))
+                _sendToServer(ref data, ref length);
         }
 
         public override void SendToServer(PacketReader pr)
@@ -567,7 +583,8 @@ namespace Assistant
             byte[] data = p.Compile();
             int length = (int) p.Length;
 
-            _sendToServer(ref data, ref length);
+            if (AllowAssistantPacket(data, length))
+                _sendToServer(ref data, ref length);
 
             if (Packet.Logging)
             {
